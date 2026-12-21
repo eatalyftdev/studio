@@ -185,12 +185,17 @@ export async function firestoreRestUpsertDoc(
     }
   }
   const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/(default)/documents/${encodeURIComponent(collectionName)}/${encodeURIComponent(docId)}`;
-  await fetch(url, {
+  const response = await fetch(url, {
     method: 'PATCH',
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${idToken}`,
     },
     body: JSON.stringify({ fields: formattedFields }),
-  }).catch(() => {});
+  });
+  if (!response.ok) {
+    const payload = await response.json().catch(() => null);
+    const reason = payload?.error?.message || payload?.error?.status || response.statusText;
+    throw new Error(`Firebase profile provisioning failed (${response.status}): ${reason}`);
+  }
 }
