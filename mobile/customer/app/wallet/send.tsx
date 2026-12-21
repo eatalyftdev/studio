@@ -39,7 +39,7 @@ export default function WalletSendScreen() {
   }, [amountInput]);
 
   const feeAmt = useMemo(
-    () => (amountNum > 0 ? Math.max(50, Math.round(amountNum * 0.01)) : 0),
+    () => 0,
     [amountNum]
   );
   const totalAmt = amountNum + feeAmt;
@@ -60,11 +60,10 @@ export default function WalletSendScreen() {
       const res = await walletApi.send({
         recipientWalletId: toVal.trim().toUpperCase(),
         amountMinor: amtVal * 100,
-        currency: 'XAF',
         note: noteVal.trim() || undefined,
         pin: verifiedPin || '',
         idempotencyKey: idempotencyKeyRef.current,
-      } as any);
+      });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       setAuthModalVisible(false);
       setSuccessMsg(
