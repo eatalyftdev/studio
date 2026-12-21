@@ -9,6 +9,7 @@ import { EataTokens } from '@theme/tokens';
 import { useEataTheme } from '@theme/provider';
 import { SlideInBox } from '@components/ui/FintechMotion';
 import { getRestSession } from '@shared/restAuth';
+import { walletApi } from '@shared/api';
 import { PaymentSheet } from '@shared/payment-sheet';
 import {
   fetchBoxoServices,
@@ -32,7 +33,8 @@ export default function DashboardScreen() {
   const router = useRouter();
   const { mode } = useEataTheme();
   const [name, setName] = useState('EataLyft Member');
-  const [walletId, setWalletId] = useState('WLT-EL-849210');
+  const [walletId, setWalletId] = useState('—');
+  const [walletBalance, setWalletBalance] = useState<number | null>(null);
   const [hideBalance, setHideBalance] = useState(false);
   const [copied, setCopied] = useState(false);
   const [boxoAppIds, setBoxoAppIds] = useState<Record<string, string>>({});
@@ -44,6 +46,12 @@ export default function DashboardScreen() {
       if (s?.displayName) setName(s.displayName);
       if (s?.uid) setWalletId('WLT-EL-' + s.uid.slice(0, 6).toUpperCase());
     });
+    walletApi.getWallet()
+      .then(({ wallet }) => {
+        setWalletBalance(Number(wallet?.availableBalanceMinor ?? wallet?.balanceMinor ?? wallet?.balance ?? 0));
+        if (wallet?.walletId) setWalletId(wallet.walletId);
+      })
+      .catch((error) => console.warn('[home] wallet summary unavailable:', error?.message));
     fetchBoxoServices()
       .then((services) => {
         const map: Record<string, string> = {};
@@ -131,7 +139,7 @@ export default function DashboardScreen() {
           </View>
 
           <Text style={styles.balanceText}>
-            {hideBalance ? '•••••••• XAF' : '0 XAF'}
+            {hideBalance ? '•••••••• XAF' : walletBalance === null ? '— XAF' : `${walletBalance.toLocaleString()} XAF`}
           </Text>
 
           <Pressable style={styles.walletIdRow} onPress={copyWalletId}>
@@ -142,8 +150,8 @@ export default function DashboardScreen() {
           <View style={styles.quickRow}>
             {[
               { label: 'Top Up', icon: 'add-circle' as const, route: '/(tabs)/wallet' },
-              { label: 'Send P2P', icon: 'arrow-up-circle' as const, route: '/(tabs)/wallet' },
-              { label: 'Convert', icon: 'swap-horizontal' as const, route: '/(tabs)/wallet' },
+              { label: 'Send P2P', icon: 'arrow-up-circle' as const, route: '/wallet/send' },
+              { label: 'Convert', icon: 'swap-horizontal' as const, route: '/wallet/convert' },
               { label: 'Contacts', icon: 'people' as const, route: '/contacts' },
             ].map((act) => (
               <Pressable key={act.label} style={styles.quickBtn} onPress={() => router.push(act.route as never)}>
