@@ -54,7 +54,12 @@ async function request<T>(
   // Retry transport-level failures only (no response). App errors (4xx/5xx
   // with a body) return immediately — never replay a charge twice.
   let lastErr: unknown = null;
-  for (let attempt = 0; attempt <= 2; attempt++) {
+  // Never automatically replay a mutation: a transport failure can happen
+  // after the server has committed a financial operation. Mutations require
+  // explicit idempotency and reconciliation at the endpoint, not blind retry.
+  const retryable = (options.method || 'GET').toUpperCase() === 'GET';
+  const maxAttempts = retryable ? 3 : 1;
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
     try {
       const res = await fetch(`${BASE_URL}${path}`, { ...options, headers });
       if (!res.ok) {
