@@ -20,7 +20,7 @@ export type BiometricType = 'fingerprint' | 'face' | 'none';
 
 export interface SecureAuthOptions {
   /** Callback when authentication succeeds */
-  onSuccess: () => void;
+  onSuccess: (verifiedPin?: string) => void;
   /** Callback when authentication fails */
   onError: (error: string) => void;
   /** Custom message for biometric prompt */
@@ -206,7 +206,7 @@ export function useSecureAuth(options: SecureAuthOptions) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       await SecureStore.setItemAsync('eatalyft_last_auth', Date.now().toString());
       setSuccess(true);
-      setTimeout(() => options.onSuccess(), 600);
+      setTimeout(() => options.onSuccess(enteredPin), 600);
     } catch (error) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
       const apiError = error instanceof ApiError ? error : null;
