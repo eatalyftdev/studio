@@ -12,12 +12,14 @@
  * login (Phase 2); driver/vendor/agent/realtor adopt the same two calls.
  */
 import { Platform } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { auth } from './firebase';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import Constants from 'expo-constants';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'https://eatalyft.cm';
+const PUSH_TOKEN_KEY = 'eatalyft.push.expo_token';
 
 export type PushApp = 'customer' | 'driver' | 'vendor' | 'agent' | 'realtor';
 
@@ -90,6 +92,7 @@ export async function registerForPushNotifications(app: PushApp): Promise<string
     if (!projectId) return null;
     const token = (await Notifications.getExpoPushTokenAsync({ projectId })).data;
     await postToken(app, token, Platform.OS as 'ios' | 'android');
+    await AsyncStorage.setItem(PUSH_TOKEN_KEY, token).catch(() => {});
     return token;
   } catch {
     return null;
@@ -128,4 +131,12 @@ export async function revokePushToken(token: string): Promise<void> {
     body: JSON.stringify({ token }),
   });
   if (!response.ok) throw new Error(`Push token revocation failed (${response.status}).`);
+}
+
+/** Revoke the currently registered device token before Firebase sign-out. */
+export async function revokeCurrentPushToken(): Promise<void> {
+  const token = await AsyncStorage.getItem(PUSH_TOKEN_KEY).catch(() => null);
+  if (!token) return;
+  await revokePushToken(token);
+  await AsyncStorage.removeItem(PUSH_TOKEN_KEY).catch(() => {});
 }
