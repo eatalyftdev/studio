@@ -88,8 +88,6 @@ export default function TabsLayout() {
           ),
         }}
       />
-      <Tabs.Screen name="food" options={{ href: null }} />
-      <Tabs.Screen name="rides" options={{ href: null }} />
     </Tabs>
   );
 }
