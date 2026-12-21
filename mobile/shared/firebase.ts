@@ -10,6 +10,7 @@ import {
 } from 'firebase/auth';
 import { getFirestore, initializeFirestore, type Firestore } from 'firebase/firestore';
 import { getDatabase, type Database } from 'firebase/database';
+import { getStorage, type FirebaseStorage } from 'firebase/storage';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const EATALYFT_ENVIRONMENT = (
@@ -91,6 +92,16 @@ if (firebaseConfig.databaseURL) {
     rtdbInstance = null;
   }
 }
-export const rtdb = rtdbInstance as Database;
+export const rtdb: Database | null = rtdbInstance;
+
+let storageInstance: FirebaseStorage | null = null;
+if (firebaseConfig.storageBucket) {
+  try {
+    storageInstance = getStorage(app);
+  } catch {
+    storageInstance = null;
+  }
+}
+export const storage: FirebaseStorage | null = storageInstance;
 
 export default app;
