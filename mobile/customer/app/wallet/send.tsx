@@ -66,10 +66,7 @@ export default function WalletSendScreen() {
       });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       setAuthModalVisible(false);
-      setSuccessMsg(
-        res?.message ||
-          `Sent ${amtVal.toLocaleString()} XAF to ${toVal.trim().toUpperCase()}.`
-      );
+      setSuccessMsg(`Transfer completed. Reference: ${res.reference}`);
       setAmountInput('');
       setNote('');
       idempotencyKeyRef.current = '';
