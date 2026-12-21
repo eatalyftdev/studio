@@ -29,6 +29,7 @@ export interface SecureAuthOptions {
   reason?: string;
   /** Allow fallback to PIN if biometric fails */
   allowPinFallback?: boolean;
+  autoPromptBiometric?: boolean;
 }
 
 export type SecureAuthMode = 'biometric' | 'pin';
@@ -63,7 +64,7 @@ export function useSecureAuth(options: SecureAuthOptions) {
   const lockoutAnim = useRef(new Animated.Value(0)).current;
   const lockoutEndRef = useRef(0);
 
-  const { onSuccess, onError, biometricPrompt, reason, allowPinFallback = true } = options;
+  const { onSuccess, onError, biometricPrompt, reason, allowPinFallback = true, autoPromptBiometric = true } = options;
 
   // Check biometric availability
   const checkBiometric = useCallback(async () => {
@@ -84,13 +85,13 @@ export function useSecureAuth(options: SecureAuthOptions) {
 
   useEffect(() => {
     checkBiometric().then((available) => {
-      if (available) {
+      if (available && autoPromptBiometric) {
         authenticateBiometric();
       } else {
         setMode('pin');
       }
     });
-  }, [checkBiometric]);
+  }, [checkBiometric, autoPromptBiometric]);
 
   const animatePulse = useCallback(() => {
     pulseAnim.setValue(1);
