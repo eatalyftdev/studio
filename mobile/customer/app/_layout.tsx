@@ -9,6 +9,7 @@ import { useAuthStore } from '@shared/store';
 import { onNotificationTap } from '@shared/push';
 import { ensurePushWithPrePrompt } from '@shared/permissions';
 import { useRef } from 'react';
+import { initMobileAnalytics, identifyMobileUser } from '@shared/analytics';
 import { useCurrencyStore } from '@shared/fx';
 import { useLocaleStore } from '@shared/locale';
 import { ErrorBoundary } from '@shared/ErrorBoundary';
@@ -35,6 +36,14 @@ function RootNavigator() {
     initCurrency().catch(() => {});
     initLocale().catch(() => {});
   }, [initCurrency, initLocale]);
+
+  useEffect(() => {
+    initMobileAnalytics();
+  }, []);
+
+  useEffect(() => {
+    if (user?.uid) identifyMobileUser(user.uid, user.role);
+  }, [user?.uid, user?.role]);
 
   // Ask contextually after sign-in, never during cold app startup. The
   // helper respects "Not now" and registers only after OS permission is granted.
