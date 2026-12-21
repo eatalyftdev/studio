@@ -14,7 +14,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useTheme } from '@shared/ThemeContext';
-import { api, ApiError } from '@shared/api';
+import { walletApi, ApiError } from '@shared/api';
 import { useSecureAuth } from '../../hooks/useSecureAuth';
 
 export default function WalletSendScreen() {
@@ -43,23 +43,28 @@ export default function WalletSendScreen() {
     [amountNum]
   );
   const totalAmt = amountNum + feeAmt;
+  const idempotencyKeyRef = useRef('');
 
   const latestRef = useRef({ recipient, amountNum, note, pin: '' });
   latestRef.current = { ...latestRef.current, recipient, amountNum, note };
 
-  const executeTransfer = useCallback(async () => {
-    const { recipient: toVal, amountNum: amtVal, note: noteVal, pin: pinVal } = latestRef.current;
+  const executeTransfer = useCallback(async (verifiedPin?: string) => {
+    const { recipient: toVal, amountNum: amtVal, note: noteVal } = latestRef.current;
     setLoading(true);
     setErrorMsg(null);
     setSuccessMsg(null);
     try {
-      const res: any = await (api as any).wallet?.send?.({
-        to: toVal.trim().toUpperCase(),
-        amount: amtVal,
+      if (!idempotencyKeyRef.current) {
+        idempotencyKeyRef.current = `p2p-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
+      }
+      const res = await walletApi.send({
+        recipientWalletId: toVal.trim().toUpperCase(),
+        amountMinor: amtVal * 100,
         currency: 'XAF',
         note: noteVal.trim() || undefined,
-        pin: pinVal || undefined,
-      });
+        pin: verifiedPin || '',
+        idempotencyKey: idempotencyKeyRef.current,
+      } as any);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       setAuthModalVisible(false);
       setSuccessMsg(
@@ -68,6 +73,7 @@ export default function WalletSendScreen() {
       );
       setAmountInput('');
       setNote('');
+      idempotencyKeyRef.current = '';
     } catch (err: any) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
       const msg =
@@ -83,6 +89,7 @@ export default function WalletSendScreen() {
   const secureAuth = useSecureAuth({
     onSuccess: executeTransfer,
     onError: (msg: string) => setErrorMsg(msg),
+    autoPromptBiometric: false,
   });
   latestRef.current.pin = secureAuth.pin;
 
@@ -102,10 +109,8 @@ export default function WalletSendScreen() {
       return;
     }
     secureAuth.setPin('');
+    secureAuth.switchToPin();
     setAuthModalVisible(true);
-    if (secureAuth.biometricAvailable && secureAuth.mode === 'biometric') {
-      secureAuth.switchToBiometric?.();
-    }
   };
 
   const bg = c.background ?? c.surface ?? '#F7FAF8';
@@ -181,7 +186,7 @@ export default function WalletSendScreen() {
           <Text style={[styles.summaryVal, { color: textPrimary }]}>{amountNum.toLocaleString()} XAF</Text>
         </View>
         <View style={styles.summaryRow}>
-          <Text style={[styles.summaryLabel, { color: textSecondary }]}>Network Fee (1%)</Text>
+          <Text style={[styles.summaryLabel, { color: textSecondary }]}>Transfer Fee</Text>
           <Text style={[styles.summaryVal, { color: textPrimary }]}>{feeAmt.toLocaleString()} XAF</Text>
         </View>
         <View style={[styles.summaryRow, styles.totalRow, { borderTopColor: border }]}>
@@ -241,7 +246,7 @@ export default function WalletSendScreen() {
               placeholderTextColor={textSecondary}
             />
 
-            {secureAuth.biometricAvailable ? (
+            {false ? (
               <TouchableOpacity
                 style={[styles.bioLink, { borderColor: border }]}
                 onPress={() => secureAuth.switchToBiometric?.()}
