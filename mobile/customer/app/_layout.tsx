@@ -89,9 +89,6 @@ function RootNavigator() {
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="stitch-preview" />
           <Stack.Screen name="signup" />
-          <Stack.Screen name="ride/[id]" options={{ presentation: 'fullScreenModal' }} />
-          <Stack.Screen name="food/[restaurantId]" />
-          <Stack.Screen name="parcel/index" />
           <Stack.Screen name="notifications" />
           <Stack.Screen name="kyc/index" options={{ presentation: 'modal' }} />
           <Stack.Screen name="wallet/send" />
