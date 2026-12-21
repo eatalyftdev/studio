@@ -24,6 +24,7 @@ import * as Haptics from 'expo-haptics';
 import * as LocalAuthentication from 'expo-local-authentication';
 import * as SecureStore from 'expo-secure-store';
 import { EataTokens } from '@theme/tokens';
+import { api, ApiError } from '@shared/api';
 import { HapticButton } from '@shared/components/HapticButton';
 import { FintechInput, ErrorBanner, triggerErrorFeedback, triggerTapFeedback } from '@components/ui/FintechFeedback';
 
@@ -180,30 +181,25 @@ export default function BiometricAuthScreen() {
   };
 
   const verifyPin = async (enteredPin: string) => {
-    if (locked) return;
+    if (locked || authenticating) return;
     setAuthenticating(true);
     setPinError(null);
-
     try {
-      const storedPin = await SecureStore.getItemAsync('eatalyft_pin');
-      if (storedPin && storedPin === enteredPin) {
-        onAuthSuccess();
+      await api.post('/api/user/security/pin', { action: 'verify', pin: enteredPin });
+      await onAuthSuccess();
+    } catch (error) {
+      const apiError = error instanceof ApiError ? error : null;
+      const details = (apiError?.details || {}) as { retryAfterSeconds?: number };
+      if (apiError?.status === 429) {
+        const retrySeconds = Math.max(1, Number(details.retryAfterSeconds || 30));
+        setLocked(true);
+        setLockoutTime(Date.now() + retrySeconds * 1000);
+        setPinError('Too many attempts. Please wait before trying again.');
       } else {
-        onAuthFailure();
-        if (!locked) {
-          setPinError('Incorrect PIN. Try again.');
-          shakeAnim.setValue(0);
-          Animated.sequence([
-            Animated.timing(shakeAnim, { toValue: -10, duration: 50, useNativeDriver: true }),
-            Animated.timing(shakeAnim, { toValue: 10, duration: 50, useNativeDriver: true }),
-            Animated.timing(shakeAnim, { toValue: -6, duration: 50, useNativeDriver: true }),
-            Animated.timing(shakeAnim, { toValue: 6, duration: 50, useNativeDriver: true }),
-            Animated.timing(shakeAnim, { toValue: 0, duration: 50, useNativeDriver: true }),
-          ]).start();
-        }
+        setPinError(apiError?.message || 'PIN verification failed. Please try again.');
+        triggerErrorFeedback();
       }
-    } catch {
-      onAuthFailure();
+      setPin('');
     } finally {
       setAuthenticating(false);
     }
