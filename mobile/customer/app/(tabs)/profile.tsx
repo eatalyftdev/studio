@@ -2,6 +2,9 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable, Switch } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
+import { signOut } from 'firebase/auth';
+import { auth } from '@shared/firebase';
+import { api } from '@shared/api';
 import { useEataTheme } from '@theme/provider';
 import { getRestSession, clearRestSession } from '@shared/restAuth';
 
@@ -12,6 +15,7 @@ export default function ProfileScreen() {
   const [email, setEmail] = useState('EataLyft Member');
   const [name, setName] = useState('EataLyft Member');
   const [biometrics, setBiometrics] = useState(false);
+  const [securitySaving, setSecuritySaving] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -24,8 +28,28 @@ export default function ProfileScreen() {
   }, []);
 
   const logout = async () => {
-    await clearRestSession();
-    router.replace('/(auth)/login');
+    try {
+      await signOut(auth);
+    } finally {
+      await clearRestSession();
+      router.replace('/(auth)/login');
+    }
+  };
+
+  const updateBiometrics = async (enabled: boolean) => {
+    setSecuritySaving(true);
+    try {
+      await api.post('/api/user/security/pin', {
+        action: 'toggle_biometric',
+        biometricEnabled: enabled,
+        biometricType: enabled ? 'device_biometrics' : 'none',
+      });
+      setBiometrics(enabled);
+    } catch (error: any) {
+      console.warn('[profile] biometric preference update failed:', error?.message);
+    } finally {
+      setSecuritySaving(false);
+    }
   };
 
   return (
@@ -52,7 +76,7 @@ export default function ProfileScreen() {
         <View style={styles.menuRow}>
           <Ionicons name="finger-print" size={20} color={colors.primary} />
           <Text style={styles.menuText}>Face ID / Biometric Unlock</Text>
-          <Switch value={biometrics} onValueChange={setBiometrics} trackColor={{ true: colors.primary, false: colors.outlineVariant }} />
+          <Switch value={biometrics} disabled={securitySaving} onValueChange={updateBiometrics} trackColor={{ true: colors.primary, false: colors.outlineVariant }} />
         </View>
         <Pressable style={styles.menuRow} onPress={() => router.push('/verification')}>
           <Ionicons name="id-card" size={20} color={colors.primary} />
