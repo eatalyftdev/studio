@@ -446,5 +446,88 @@ service cloud.firestore {
     match /counters/{docId} { allow read, write: if isAdmin(); }
     match /analytics/{docId} { allow read, write: if isAdmin(); }
     match /server_logs/{docId} { allow read, write: if isAdmin(); }
+
+    // ── Agency-wide live bus operations (additive rules; existing matches retained) ──
+    // Canonical model:
+    // trips/{tripId} is the single live seat inventory document.
+    // bus/{ticketId} is the single ticket collection for online and station sales.
+    // agency_memberships/{uid} binds every creator/manager/branch manager/agent
+    // to one agencyId; role is agency_owner | branch_manager | agent.
+    function agencyMembership(agencyId) {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/agency_memberships/$(request.auth.uid))
+        && get(/databases/$(database)/documents/agency_memberships/$(request.auth.uid)).data.agencyId == agencyId
+        && get(/databases/$(database)/documents/agency_memberships/$(request.auth.uid)).data.status == 'active';
+    }
+    function agencyCanWithdraw(agencyId) {
+      return agencyMembership(agencyId)
+        && get(/databases/$(database)/documents/agency_memberships/$(request.auth.uid)).data.role in ['agency_owner', 'branch_manager'];
+    }
+
+    // Agencies and customers subscribe to the same canonical trips collection.
+    // Clients never mutate seat inventory directly: all sales go through
+    // server transactions that reserve/confirm seats and write bus tickets.
+    match /trips/{tripId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Shared ticket records: passenger, agency owner, branch managers and
+    // assigned agents can read the agency's tickets; only trusted APIs write.
+    match /bus/{ticketId} {
+      allow read: if isSignedIn() && (
+        resource.data.userId == request.auth.uid ||
+        resource.data.bookedBy == request.auth.uid ||
+        isAdmin() ||
+        agencyMembership(resource.data.agencyId)
+      );
+      allow create, update, delete: if false;
+    }
+
+    // One membership document per staff UID; writes are server-only.
+    match /agency_memberships/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+      allow write: if false;
+    }
+
+    // One agency wallet for the whole agency, not one wallet per branch.
+    // Agents can read live balances/transactions; only owner/branch manager
+    // withdrawal APIs may initiate withdrawals after server-side authorization.
+    match /agency_wallets/{agencyId} {
+      allow read: if isAdmin() || agencyMembership(agencyId);
+      allow write: if false;
+    }
+    match /agency_wallet_ledger/{entryId} {
+      allow read: if isSignedIn() && (
+        resource.data.agencyId != null && agencyMembership(resource.data.agencyId)
+      ) || isAdmin();
+      allow write: if false;
+    }
+    match /agency_withdrawals/{withdrawalId} {
+      allow read: if isSignedIn() && (
+        resource.data.agencyId != null && agencyMembership(resource.data.agencyId)
+      ) || isAdmin();
+      allow write: if false;
+    }
+
+    // OTP challenges, signup state, abuse counters and one-time receipts.
+    // All OTP data is private and server-only; no plaintext OTP is stored.
+    match /otp_challenges/{challengeId} {
+      allow read, write: if false;
+    }
+    match /otp_signup_sessions/{sessionId} {
+      allow read, write: if false;
+    }
+    match /otp_rate_limits/{limitId} {
+      allow read, write: if false;
+    }
+    match /otp_phone_reservations/{phoneHash} {
+      allow read, write: if false;
+    }
+    match /platform_config/{configId} {
+      allow read: if isStaff();
+      allow write: if false;
+    }
+
   }
 }
