@@ -161,7 +161,8 @@ export async function POST(request: NextRequest) {
          PHASE 2 — ALL WRITES (after all reads above)
       ============================================================ */
 
-      // Financial settlement is performed atomically in MariaDB after seat reservation.
+      // Reserve the seats as pending. The Firestore wallet settlement transaction
+      // atomically converts this hold to booked only after funds are verified.
 
       // Create ticket docs (one per seat) in 'bus' collection
       const ticketIds: string[] = [];
@@ -209,8 +210,10 @@ export async function POST(request: NextRequest) {
           stationId: trip.stationId ?? '',
           stationName: trip.stationName ?? '',
           stationLocation: trip.stationLocation ?? '',
-          status: 'booked',
+          status: 'reserved',
+          bookingStatus: 'pending',
           paymentStatus: 'pending',
+          holdExpiresAt: Timestamp.fromMillis(Date.now() + 5 * 60 * 1000),
           paymentMethod,
           checkedIn: false,
           ticketCode,
@@ -219,11 +222,9 @@ export async function POST(request: NextRequest) {
         });
       }
 
-      // Mark seats as booked on the trip
+      // Pending hold is visible to both web and mobile live seat listeners.
       tx.update(tripRef, {
-        bookedSeats: FieldValue.arrayUnion(...seatNumbers),
-        pendingSeats: FieldValue.arrayRemove(...seatNumbers),
-        occupancy: FieldValue.increment(seatNumbers.length),
+        pendingSeats: FieldValue.arrayUnion(...seatNumbers),
         updatedAt: Timestamp.now(),
       });
 
@@ -293,8 +294,7 @@ export async function POST(request: NextRequest) {
             if (currentTrip.exists) {
               tx.update(tripRef, {
                 bookedSeats: FieldValue.arrayRemove(...seatNumbers),
-                pendingSeats: FieldValue.arrayUnion(...seatNumbers),
-                occupancy: FieldValue.increment(-seatNumbers.length),
+                pendingSeats: FieldValue.arrayRemove(...seatNumbers),
                 updatedAt: Timestamp.now(),
               });
             }
