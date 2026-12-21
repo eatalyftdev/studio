@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { withAuth, handleCors } from '@/lib/api-auth';
+import { verifyToken, handleCors } from '@/lib/api-auth';
 import { getAdminFirestore } from '@/lib/firebase-admin';
 import { p2pTransfer } from '@/lib/firestore-ledger';
 import { verifySafePinHash, SAFE_PIN_LOCKOUT_MS } from '@/lib/security/safe-pin';
@@ -16,9 +16,12 @@ const BodySchema = z.object({
   idempotencyKey: z.string().min(12).max(128),
 });
 
-export const POST = withAuth(async (request: NextRequest, decoded: { uid: string }) => {
+export async function POST(request: NextRequest) {
   const preflight = handleCors(request);
   if (preflight) return preflight;
+  const auth = await verifyToken(request);
+  if ('error' in auth) return auth.error;
+  const uid = auth.uid;
 
   let body: unknown;
   try { body = await request.json(); } catch {
@@ -91,7 +94,7 @@ export const POST = withAuth(async (request: NextRequest, decoded: { uid: string
       : 400;
     return NextResponse.json({ error: message, code: message }, { status });
   }
-});
+}
 
 export function OPTIONS() {
   return new NextResponse(null, { status: 204, headers: { Allow: 'POST, OPTIONS' } });
