@@ -80,7 +80,7 @@ service cloud.firestore {
       ) || isAdmin();
       allow delete: if isAdmin();
 
-      // 256-Bit Encrypted Safe PIN & Biometric Security Vault (Server Admin SDK writes/verifies; client cannot read raw ciphertext)
+      // Server-only Safe PIN verifier and biometric preferences (Admin SDK only; clients cannot read or write verifier material)
       match /security/{secDoc} {
         allow read: if false;
         allow write: if false;
