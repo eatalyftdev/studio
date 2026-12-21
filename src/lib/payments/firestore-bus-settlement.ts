@@ -24,8 +24,8 @@ export async function settleBusWalletBooking(input: {
 
   const claimRef = db.collection('ledger_idempotency').doc(`bus-booking-payment:${input.bookingId}`);
   const passengerRef = db.collection('wallets').doc(input.passengerUid);
-  const agencyRef = db.collection('wallets').doc(input.agencyUid);
-  const treasuryRef = db.collection('platform_treasury').doc('XAF');
+  const agencyRef = db.collection('agency_wallets').doc(input.agencyUid);
+  const financeConfigRef = db.collection('platform_config').doc('finance');
   const ledgerRef = db.collection('wallet_ledger').doc(`bus_${input.bookingId}`);
   const ticketRefs = input.ticketIds.map(id => db.collection('bus').doc(id));
   const tripRef = db.collection('trips').doc(input.tripId);
@@ -40,18 +40,24 @@ export async function settleBusWalletBooking(input: {
       }
       return { transactionId: String(claim.txId), totalPaidMinor: total, ticketFareMinor: fareTotal, platformFeeMinor: feeTotal, duplicate: true };
     }
-    const [passengerSnap, agencySnap, treasurySnap, tripSnap, ...ticketSnaps] = await Promise.all([
-      tx.get(passengerRef), tx.get(agencyRef), tx.get(treasuryRef), tx.get(tripRef), ...ticketRefs.map(ref => tx.get(ref)),
+    const [passengerSnap, agencySnap, financeConfigSnap, tripSnap, ...ticketSnaps] = await Promise.all([
+      tx.get(passengerRef), tx.get(agencyRef), tx.get(financeConfigRef), tx.get(tripRef), ...ticketRefs.map(ref => tx.get(ref)),
     ]);
     if (!passengerSnap.exists) throw new Error('PASSENGER_WALLET_NOT_FOUND');
     if (!agencySnap.exists) throw new Error('AGENCY_WALLET_NOT_PROVISIONED');
-    if (!treasurySnap.exists) throw new Error('PLATFORM_TREASURY_NOT_PROVISIONED');
+    if (!financeConfigSnap.exists) throw new Error('PLATFORM_FINANCE_NOT_CONFIGURED');
+    const superAdminUid = String(financeConfigSnap.data()?.superAdminUid || '');
+    if (!superAdminUid) throw new Error('SUPER_ADMIN_WALLET_NOT_CONFIGURED');
+    const superAdminRef = db.collection('wallets').doc(superAdminUid);
+    const superAdminRoleRef = db.collection('admins').doc(superAdminUid);
+    const [superAdminSnap, superAdminRoleSnap] = await Promise.all([tx.get(superAdminRef), tx.get(superAdminRoleRef)]);
+    if (!superAdminSnap.exists || !superAdminRoleSnap.exists || !['super_admin','superadmin'].includes(String(superAdminRoleSnap.data()?.role))) throw new Error('SUPER_ADMIN_WALLET_INVALID');
     if (!tripSnap.exists) throw new Error('BUS_TRIP_NOT_FOUND');
     const passenger = passengerSnap.data()!;
     const agency = agencySnap.data()!;
-    const treasury = treasurySnap.data()!;
+    const superAdminWallet = superAdminSnap.data()!;
     if (passenger.status !== 'active' || agency.status !== 'active') throw new Error('WALLET_NOT_ACTIVE');
-    if (String(passenger.currency || 'XAF') !== 'XAF' || String(agency.currency || 'XAF') !== 'XAF' || String(treasury.currency || 'XAF') !== 'XAF') throw new Error('BUS_CURRENCY_MISMATCH');
+    if (String(passenger.currency || 'XAF') !== 'XAF' || String(agency.currency || 'XAF') !== 'XAF' || String(superAdminWallet.currency || 'XAF') !== 'XAF') throw new Error('BUS_CURRENCY_MISMATCH');
     const trip = tripSnap.data()!;
     const bookedSeats: string[] = Array.isArray(trip.bookedSeats) ? trip.bookedSeats : [];
     const pendingSeats: string[] = Array.isArray(trip.pendingSeats) ? trip.pendingSeats : [];
@@ -61,14 +67,14 @@ export async function settleBusWalletBooking(input: {
     const passengerAvailable = Number(passenger.availableBalanceMinor ?? passengerBalance);
     const agencyBalance = Number(agency.balanceMinor ?? 0);
     const agencyAvailable = Number(agency.availableBalanceMinor ?? agencyBalance);
-    const treasuryBalance = Number(treasury.balanceMinor ?? 0);
+    const superAdminBalance = Number(superAdminWallet.balanceMinor ?? 0);
     if (!Number.isSafeInteger(passengerAvailable) || passengerAvailable < total) throw new Error('INSUFFICIENT_FUNDS');
-    if (![agencyBalance, agencyAvailable, treasuryBalance].every(Number.isSafeInteger)) throw new Error('INVALID_LEDGER_BALANCE');
+    if (![agencyBalance, agencyAvailable, superAdminBalance].every(Number.isSafeInteger)) throw new Error('INVALID_LEDGER_BALANCE');
 
     const txId = `bus_${input.bookingId}`;
     tx.update(passengerRef, { balanceMinor: passengerBalance - total, availableBalanceMinor: passengerAvailable - total, updatedAt: at, lastTransactionAt: at });
     tx.update(agencyRef, { balanceMinor: agencyBalance + fareTotal, availableBalanceMinor: agencyAvailable + fareTotal, totalEarnedMinor: FieldValue.increment(fareTotal), updatedAt: at, lastTransactionAt: at });
-    tx.update(treasuryRef, { balanceMinor: treasuryBalance + feeTotal, updatedAt: at });
+    tx.update(superAdminRef, { balanceMinor: superAdminBalance + feeTotal, availableBalanceMinor: Number(superAdminWallet.availableBalanceMinor ?? superAdminBalance) + feeTotal, totalEarnedMinor: FieldValue.increment(feeTotal), updatedAt: at, lastTransactionAt: at });
     const entry = {
       id: txId, uid: input.passengerUid, type: 'bus_booking', status: 'completed', currency: 'XAF',
       amountMinor: total, feeMinor: feeTotal, netAmountMinor: fareTotal, reference: input.bookingId,
@@ -77,6 +83,7 @@ export async function settleBusWalletBooking(input: {
     };
     tx.set(ledgerRef, entry);
     tx.set(db.collection('users').doc(input.passengerUid).collection('transactions').doc(txId), entry);
+    tx.set(db.collection('agency_wallet_ledger').doc(txId), { ...entry, uid: input.agencyUid, agencyId: input.agencyUid, type: 'bus_booking_earning', amountMinor: fareTotal, feeMinor: 0, netAmountMinor: fareTotal });
     tx.set(db.collection('users').doc(input.agencyUid).collection('transactions').doc(txId), {
       ...entry, uid: input.agencyUid, type: 'bus_booking_earning', amountMinor: fareTotal, feeMinor: 0, netAmountMinor: fareTotal,
     });
