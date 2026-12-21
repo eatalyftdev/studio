@@ -70,7 +70,6 @@ export function captureMobileException(error: unknown, context: Record<string, u
   const value = error instanceof Error ? error : new Error(String(error));
   void send('mobile_app_exception', {
     error_name: value.name,
-    error_message: value.message.slice(0, 300),
     ...context,
   });
 }
