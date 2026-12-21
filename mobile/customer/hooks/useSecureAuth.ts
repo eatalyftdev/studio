@@ -9,6 +9,7 @@ import { useState, useCallback, useEffect, useRef } from 'react';
 import { Alert } from 'react-native';
 import * as LocalAuthentication from 'expo-local-authentication';
 import * as SecureStore from 'expo-secure-store';
+import { api, ApiError } from '@shared/api';
 import * as Haptics from 'expo-haptics';
 import { Animated, Easing } from 'react-native';
 
@@ -60,6 +61,7 @@ export function useSecureAuth(options: SecureAuthOptions) {
   const shakeAnim = useRef(new Animated.Value(0)).current;
   const pulseAnim = useRef(new Animated.Value(1)).current;
   const lockoutAnim = useRef(new Animated.Value(0)).current;
+  const lockoutEndRef = useRef(0);
 
   const { onSuccess, onError, biometricPrompt, reason, allowPinFallback = true } = options;
 
@@ -187,36 +189,43 @@ export function useSecureAuth(options: SecureAuthOptions) {
   }, [pin, locked]);
 
   const verifyPin = async (enteredPin: string) => {
-    if (locked) return;
+    if (locked || authenticating) return;
     setAuthenticating(true);
     setPinError(null);
-
-    const storedPin = await SecureStore.getItemAsync('eatalyft_pin');
-    if (storedPin && storedPin === enteredPin) {
-        // Success!
-        setPin('');
-        setPinError(null);
-        // Call success handler
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-        await SecureStore.setItemAsync('eatalyft_last_auth', Date.now().toString());
-        setPin('');
-        setAttempts(0);
-        // Call the success callback
-        setSuccess(true);
-        setTimeout(() => {
-          options.onSuccess();
-        }, 600);
+    try {
+      await api.post<{ ok: true }>('/api/user/security/pin', {
+        action: 'verify',
+        pin: enteredPin,
+      });
+      setPin('');
+      setPinError(null);
+      setAttempts(0);
+      setLocked(false);
+      setLockoutTime(0);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      await SecureStore.setItemAsync('eatalyft_last_auth', Date.now().toString());
+      setSuccess(true);
+      setTimeout(() => options.onSuccess(), 600);
+    } catch (error) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
+      const apiError = error instanceof ApiError ? error : null;
+      const details = (apiError?.details || {}) as { retryAfterSeconds?: number };
+      if (apiError?.status === 429) {
+        const remaining = Math.max(1, Number(details.retryAfterSeconds || 30));
+        lockoutEndRef.current = Date.now() + remaining * 1000;
+        setLocked(true);
+        setLockoutTime(remaining * 1000);
+        setPinError('Too many attempts. Please wait before trying again.');
       } else {
-        // Wrong PIN
-        onAuthFailure();
-        if (!locked) {
-          setPinError('Incorrect PIN. Try again.');
-          // Shake animation
-          const shakeAnim = { current: new Animated.Value(0) };
-          // Simple shake without complex animation for now
-        }
+        setAttempts((value) => value + 1);
+        setPinError(apiError?.message || 'PIN verification failed. Please try again.');
       }
-    };
+      setPin('');
+      options.onError(apiError?.message || 'PIN verification failed.');
+    } finally {
+      setAuthenticating(false);
+    }
+  };
 
   const handleBackspace = () => {
     if (pin.length > 0 && !locked) {
@@ -240,17 +249,19 @@ export function useSecureAuth(options: SecureAuthOptions) {
     }
   };
 
-  // Lockout countdown
+  // Display the server-enforced lockout countdown; the server remains
+  // authoritative and will reject attempts until its lockout expires.
   useEffect(() => {
     if (!locked) return;
     const interval = setInterval(() => {
-      const remaining = Math.max(0, Math.ceil((Date.now() - (Date.now() - 30000)) / 1000));
+      const remaining = Math.max(0, lockoutEndRef.current - Date.now());
+      setLockoutTime(remaining);
       if (remaining <= 0) {
         setLocked(false);
         setAttempts(0);
         setLockoutTime(0);
       }
-    }, 1000);
+    }, 250);
     return () => clearInterval(interval);
   }, [locked]);
 
