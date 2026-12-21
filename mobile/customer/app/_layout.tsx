@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Stack, useRouter } from 'expo-router';
+import { Stack, useRouter, useSegments } from 'expo-router';
 import * as ExpoLinking from 'expo-linking';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
@@ -28,6 +28,7 @@ function RootNavigator() {
   useNotifications();
   const { mode } = useEataTheme();
   const router = useRouter();
+  const segments = useSegments();
   const { isLoading, user } = useAuthStore();
   const initCurrency = useCurrencyStore((s) => s.init);
   const initLocale = useLocaleStore((s) => s.init);
@@ -82,6 +83,18 @@ function RootNavigator() {
     });
     return () => sub.remove();
   }, [router]);
+
+  // Guard protected customer routes using the canonical Firebase SDK session.
+  // Keep onboarding/signup available before authentication and PIN setup after signup.
+  useEffect(() => {
+    if (isLoading) return;
+    const root = String(segments[0] || '');
+    if (!user && root !== '(auth)' && root !== 'signup' && root !== 'onboarding') {
+      router.replace('/(auth)/login' as never);
+    } else if (user && root === '(auth)') {
+      router.replace('/(tabs)' as never);
+    }
+  }, [isLoading, user?.uid, segments, router]);
 
   useEffect(() => {
     if (!isLoading) SplashScreen.hideAsync();
