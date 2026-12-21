@@ -38,7 +38,7 @@ export async function POST(req: NextRequest) {
 
   if (action === 'set') {
     const pin = String(body?.pin || '').trim();
-    if (!/^\\d{4,6}$/.test(pin)) {
+    if (!/^\d{4,6}$/.test(pin)) {
       return NextResponse.json({ error: 'Safe PIN must be 4 to 6 digits.' }, { status: 400 });
     }
     const existing = await secRef.get();
@@ -78,7 +78,7 @@ export async function POST(req: NextRequest) {
 
   if (action === 'verify') {
     const pin = String(body?.pin || '').trim();
-    if (!/^\\d{4,6}$/.test(pin)) return NextResponse.json({ error: 'INVALID_PIN_FORMAT' }, { status: 400 });
+    if (!/^\d{4,6}$/.test(pin)) return NextResponse.json({ error: 'INVALID_PIN_FORMAT' }, { status: 400 });
 
     const result = await db.runTransaction(async (tx) => {
       const snap = await tx.get(secRef);
