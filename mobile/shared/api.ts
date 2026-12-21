@@ -344,7 +344,7 @@ export const walletApi = {
   getWallet: () => api.get<{ wallet: MobileWallet }>('/api/data/wallet'),
 
   getHistory: (params?: { limit?: number; type?: string }) =>
-    api.get<{ items: MobileLedgerItem[] }>(
+    api.get<{ transactions: MobileLedgerItem[] }>(
       `/api/ledger/history?${new URLSearchParams(params as any).toString()}`
     ),
 
