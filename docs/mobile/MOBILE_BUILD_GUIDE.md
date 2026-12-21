@@ -41,9 +41,11 @@ npm run ios
 npm run build:android
 npm run build:ios
 npm run build:preview
+npm run typecheck
+npm run expo:doctor
 ```
 
-The customer package currently declares Expo `^58.1.2`, React Native `0.88.2`, React `19.3.0`, Expo Router `~58.0.35`, TypeScript `~5.8.3`, and Firebase JS SDK `^10.12.0`. Verify the lockfile-resolved versions before dependency changes. Do not upgrade or downgrade Expo-managed packages independently; use `npx expo install` after checking SDK compatibility.
+The package exposes `npm run typecheck` (`tsc --noEmit`) and `npm run expo:doctor` for SDK/configuration checks. Run both before an EAS build. The customer package currently declares Expo `^58.1.2`, React Native `0.88.2`, React `19.3.0`, Expo Router `~58.0.35`, TypeScript `~5.8.3`, and Firebase JS SDK `^10.12.0`. Verify the lockfile-resolved versions before dependency changes. Do not upgrade or downgrade Expo-managed packages independently; use `npx expo install` after checking SDK compatibility.
 
 ## 3. Android development setup
 
