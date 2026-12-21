@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import { signOut } from 'firebase/auth';
 import { auth } from '@shared/firebase';
 import { api } from '@shared/api';
+import { revokeCurrentPushToken } from '@shared/push';
 import { useEataTheme } from '@theme/provider';
 import { getRestSession, clearRestSession } from '@shared/restAuth';
 
@@ -29,6 +30,7 @@ export default function ProfileScreen() {
 
   const logout = async () => {
     try {
+      await revokeCurrentPushToken().catch((error) => console.warn('[profile] push token revocation failed:', error));
       await signOut(auth);
     } finally {
       await clearRestSession();
