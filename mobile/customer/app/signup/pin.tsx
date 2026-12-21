@@ -1,5 +1,3 @@
-import { getRestSession } from '@shared/restAuth';
-import { getApiBaseUrl } from '@components/ui/apiBase';
 import { useEffect, useState } from 'react';
 import {
   Platform,
@@ -8,15 +6,13 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import * as SecureStore from 'expo-secure-store';
 import * as LocalAuthentication from 'expo-local-authentication';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import { EataTokens } from '@theme/tokens';
 import { ErrorBanner } from '@components/ui/FintechFeedback';
+import { api } from '@shared/api';
 
-const PIN_STORAGE_KEY = 'eatalyft_safe_pin_v1';
-const BIOMETRIC_ENABLED_KEY = 'eatalyft_biometric_enabled_v1';
 
 export default function SafePinSetupScreen() {
   const router = useRouter();
@@ -54,17 +50,16 @@ export default function SafePinSetupScreen() {
           setStep('create');
           return;
         }
-        await SecureStore.setItemAsync(PIN_STORAGE_KEY, next).catch(() => {});
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-        const s = await getRestSession();
-      if (s?.idToken) {
-        await fetch(`${getApiBaseUrl()}/api/user/security/pin`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.idToken}` },
-          body: JSON.stringify({ action: 'set', pin }),
-        }).catch(() => {});
-      }
-      router.replace('/(tabs)');
+        try {
+          await api.post('/api/user/security/pin', { action: 'set', pin: next });
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+          router.replace('/(tabs)');
+        } catch (error: any) {
+          setErrorMsg(error?.message || 'Could not securely save your Safe PIN. Please try again.');
+          setPin('');
+          setFirstPin('');
+          setStep('create');
+        }
       }
     }
   };
@@ -80,8 +75,16 @@ export default function SafePinSetupScreen() {
       fallbackLabel: 'Use Safe PIN',
     });
     if (res.success) {
-      await SecureStore.setItemAsync(BIOMETRIC_ENABLED_KEY, 'true').catch(() => {});
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      try {
+        await api.post('/api/user/security/pin', {
+          action: 'toggle_biometric',
+          biometricEnabled: true,
+          biometricType: Platform.OS === 'ios' ? 'face_or_touch_id' : 'fingerprint',
+        });
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      } catch (error: any) {
+        setErrorMsg(error?.message || 'Could not save biometric preference.');
+      }
     } else {
       setErrorMsg('Biometric authentication cancelled. You can still set your 4-digit Safe PIN.');
     }
