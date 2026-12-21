@@ -34,6 +34,7 @@ export default function BusListing() {
   const [trips, setTrips] = useState<Trip[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [refreshVersion, setRefreshVersion] = useState(0);
   const [originCity, setOriginCity] = useState('');
   const [locationMessage, setLocationMessage] = useState('Detect your departure city or enter it manually.');
 
@@ -100,9 +101,9 @@ export default function BusListing() {
       },
     );
     return () => unsub();
-  }, []);
+  }, [refreshVersion]);
 
-  const onRefresh = useCallback(() => { setRefreshing(true); setTimeout(() => setRefreshing(false), 350); }, []);
+  const onRefresh = useCallback(() => { setRefreshing(true); setLoading(true); setRefreshVersion(v => v + 1); }, []);
   const visibleTrips = originCity.trim()
     ? trips.filter((trip) => String(trip.origin || '').toLowerCase().includes(originCity.trim().toLowerCase()))
     : trips;
