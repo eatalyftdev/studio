@@ -35,20 +35,20 @@ export async function GET(request: NextRequest) {
     if (!tripId || !seatNumber) continue;
 
     const tripRef = db.collection('trips').doc(tripId);
-    await db.runTransaction(async tx => {
+    const didRelease = await db.runTransaction(async tx => {
       const [ticketSnap, tripSnap] = await Promise.all([tx.get(candidate.ref), tx.get(tripRef)]);
-      if (!ticketSnap.exists || !tripSnap.exists) return;
+      if (!ticketSnap.exists || !tripSnap.exists) return false;
       const current = ticketSnap.data()!;
       const expiry = current.holdExpiresAt as Timestamp | undefined;
       if (current.paymentStatus !== 'pending' || current.bookingStatus !== 'pending' ||
-          !expiry || expiry.toMillis() > Date.now()) return;
+          !expiry || expiry.toMillis() > Date.now()) return false;
 
       const trip = tripSnap.data()!;
       const bookedSeats: string[] = Array.isArray(trip.bookedSeats) ? trip.bookedSeats : [];
       const pendingSeats: string[] = Array.isArray(trip.pendingSeats) ? trip.pendingSeats : [];
       if (bookedSeats.includes(seatNumber)) {
         tx.update(candidate.ref, { bookingStatus: 'expired_conflict', updatedAt: now });
-        return;
+        return false;
       }
       tx.update(tripRef, {
         pendingSeats: FieldValue.arrayRemove(seatNumber),
@@ -61,8 +61,9 @@ export async function GET(request: NextRequest) {
         expiredAt: now,
         updatedAt: now,
       });
-      released += pendingSeats.includes(seatNumber) ? 1 : 0;
+      return pendingSeats.includes(seatNumber);
     });
+    if (didRelease) released += 1;
   }
 
   return NextResponse.json({ success: true, scanned: expired.size, released });
