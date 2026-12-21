@@ -24,6 +24,8 @@ interface TripRow {
   destination: string;
   departureAt: unknown;
   busNumber: string;
+  /** Optional branch assignment used to scope branch-manager manifests. */
+  branchId?: string | null;
   totalSeats: number;
   bookedSeats: string[];
   status: string;
