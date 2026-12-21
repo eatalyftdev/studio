@@ -28,6 +28,7 @@ export async function settleBusWalletBooking(input: {
   const treasuryRef = db.collection('platform_treasury').doc('XAF');
   const ledgerRef = db.collection('wallet_ledger').doc(`bus_${input.bookingId}`);
   const ticketRefs = input.ticketIds.map(id => db.collection('bus').doc(id));
+  const tripRef = db.collection('trips').doc(input.tripId);
   const at = Timestamp.now();
 
   return db.runTransaction(async tx => {
@@ -39,18 +40,23 @@ export async function settleBusWalletBooking(input: {
       }
       return { transactionId: String(claim.txId), totalPaidMinor: total, ticketFareMinor: fareTotal, platformFeeMinor: feeTotal, duplicate: true };
     }
-    const [passengerSnap, agencySnap, treasurySnap, ...ticketSnaps] = await Promise.all([
-      tx.get(passengerRef), tx.get(agencyRef), tx.get(treasuryRef), ...ticketRefs.map(ref => tx.get(ref)),
+    const [passengerSnap, agencySnap, treasurySnap, tripSnap, ...ticketSnaps] = await Promise.all([
+      tx.get(passengerRef), tx.get(agencyRef), tx.get(treasuryRef), tx.get(tripRef), ...ticketRefs.map(ref => tx.get(ref)),
     ]);
     if (!passengerSnap.exists) throw new Error('PASSENGER_WALLET_NOT_FOUND');
     if (!agencySnap.exists) throw new Error('AGENCY_WALLET_NOT_PROVISIONED');
     if (!treasurySnap.exists) throw new Error('PLATFORM_TREASURY_NOT_PROVISIONED');
+    if (!tripSnap.exists) throw new Error('BUS_TRIP_NOT_FOUND');
     const passenger = passengerSnap.data()!;
     const agency = agencySnap.data()!;
     const treasury = treasurySnap.data()!;
     if (passenger.status !== 'active' || agency.status !== 'active') throw new Error('WALLET_NOT_ACTIVE');
     if (String(passenger.currency || 'XAF') !== 'XAF' || String(agency.currency || 'XAF') !== 'XAF' || String(treasury.currency || 'XAF') !== 'XAF') throw new Error('BUS_CURRENCY_MISMATCH');
-    if (ticketSnaps.some(s => !s.exists || s.data()?.userId !== input.passengerUid || s.data()?.paymentStatus !== 'pending')) throw new Error('BUS_TICKET_STATE_CONFLICT');
+    const trip = tripSnap.data()!;
+    const bookedSeats: string[] = Array.isArray(trip.bookedSeats) ? trip.bookedSeats : [];
+    const pendingSeats: string[] = Array.isArray(trip.pendingSeats) ? trip.pendingSeats : [];
+    if (input.seatNumbers.some(seat => bookedSeats.includes(seat) || !pendingSeats.includes(seat))) throw new Error('BUS_SEAT_HOLD_CONFLICT');
+    if (ticketSnaps.some(s => !s.exists || s.data()?.userId !== input.passengerUid || s.data()?.paymentStatus !== 'pending' || s.data()?.bookingStatus !== 'pending')) throw new Error('BUS_TICKET_STATE_CONFLICT');
     const passengerBalance = Number(passenger.balanceMinor ?? 0);
     const passengerAvailable = Number(passenger.availableBalanceMinor ?? passengerBalance);
     const agencyBalance = Number(agency.balanceMinor ?? 0);
@@ -75,6 +81,12 @@ export async function settleBusWalletBooking(input: {
       ...entry, uid: input.agencyUid, type: 'bus_booking_earning', amountMinor: fareTotal, feeMinor: 0, netAmountMinor: fareTotal,
     });
     tx.set(claimRef, { idempotencyKey: claimRef.id, uid: input.passengerUid, type: 'bus_booking', txId, status: 'completed', totalMinor: total, tripId: input.tripId, ticketIds: input.ticketIds, createdAt: at });
+    tx.update(tripRef, {
+      pendingSeats: FieldValue.arrayRemove(...input.seatNumbers),
+      bookedSeats: FieldValue.arrayUnion(...input.seatNumbers),
+      occupancy: FieldValue.increment(input.seatNumbers.length),
+      updatedAt: at,
+    });
     ticketRefs.forEach((ref, index) => tx.update(ref, {
       paymentStatus: 'paid', bookingStatus: 'confirmed', status: 'booked',
       ticketFareMinor: input.farePerSeatMinor, platformFeeMinor: feePerSeat,
