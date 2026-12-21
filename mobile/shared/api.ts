@@ -313,89 +313,48 @@ export const servicesApi = {
 };
 
 // ── Wallet & Ledger APIs ─────────────────────────────────────────────────────
+export interface MobileWallet {
+  uid?: string;
+  walletId?: string;
+  balanceMinor?: number;
+  balance?: number;
+  currency?: string;
+  availableBalanceMinor?: number;
+  totalEarnedMinor?: number;
+  pendingMinor?: number;
+  status?: 'active' | 'frozen' | 'closed';
+  kycStatus?: 'pending' | 'verified' | 'rejected';
+}
+
+export interface MobileLedgerItem {
+  id: string;
+  type?: string;
+  direction?: 'credit' | 'debit';
+  amountMinor?: number;
+  currency?: string;
+  description?: string;
+  reference?: string;
+  status?: string;
+  createdAt?: string | { _seconds?: number };
+  metadata?: Record<string, unknown>;
+}
+
+// ── Wallet & Ledger APIs ─────────────────────────────────────────────────────
 export const walletApi = {
-  // Get wallet balance and info
-  getWallet: () =>
-    api.get<{
-      walletId: string;
-      balanceMinor: number;
-      currency: string;
-      availableBalanceMinor: number;
-      totalEarnedMinor: number;
-      status: 'active' | 'frozen' | 'closed';
-      kycStatus: 'pending' | 'verified' | 'rejected';
-    }>('/api/data/wallet'),
+  getWallet: () => api.get<{ wallet: MobileWallet }>('/api/data/wallet'),
 
-  // Get wallet transaction history
-  getHistory: (params?: { limit?: number; offset?: number; type?: string }) =>
-    api.get<{
-      transactions: Array<{
-        id: string;
-        type: 'credit' | 'debit';
-        amountMinor: number;
-        currency: string;
-        description: string;
-        reference: string;
-        status: 'pending' | 'completed' | 'failed';
-        createdAt: string;
-        metadata?: Record<string, unknown>;
-      }>;
-      total: number;
-    }>(`/api/ledger/history?${new URLSearchParams(params as any).toString()}`),
+  getHistory: (params?: { limit?: number; type?: string }) =>
+    api.get<{ items: MobileLedgerItem[] }>(
+      `/api/ledger/history?${new URLSearchParams(params as any).toString()}`
+    ),
 
-  // Send money (P2P)
-  send: (body: {
-    recipientPhone: string;
-    amountMinor: number;
-    description?: string;
-    pin: string;
-  }) =>
-    api.post<{
-      transactionId: string;
-      reference: string;
-      status: 'pending' | 'completed' | 'failed';
-    }>('/api/wallet/send', body),
-
-  // Convert currency (FX)
-  convert: (body: {
-    fromCurrency: string;
-    toCurrency: string;
-    amountMinor: number;
-  }) =>
-    api.post<{
-      quoteId: string;
-      fromAmountMinor: number;
-      toAmountMinor: number;
-      rate: number;
-      feeMinor: number;
-      expiresAt: string;
-    }>('/api/fx/quote', body),
-
-  // Execute FX conversion
-  executeConversion: (body: {
-    quoteId: string;
-    pin: string;
-  }) =>
-    api.post<{
-      transactionId: string;
-      fromAmountMinor: number;
-      toAmountMinor: number;
-      status: 'pending' | 'completed' | 'failed';
-    }>('/api/fx/execute', body),
-
-  // Get FX rates
+  // No customer P2P mutation is exposed until a Firebase-only, server-settled
+  // transfer endpoint is implemented. Never route a customer transfer through
+  // the JARVIS-only /api/v1/wallet/pay stub.
   getRates: (params?: { from?: string; to?: string }) =>
-    api.get<{
-      rates: Array<{
-        from: string;
-        to: string;
-        rate: number;
-        feeRate: number;
-        minAmountMinor: number;
-        maxAmountMinor: number;
-        updatedAt: string;
-      }>;
-    }>(`/api/fx/rates?${new URLSearchParams(params as any).toString()}`),
+    api.get<{ rates: Array<{ from: string; to: string; rate: number; feeRate?: number; updatedAt?: string }> }>(
+      `/api/fx/rates?${new URLSearchParams(params as any).toString()}`
+    ),
 };
 
 // ── Bus Travel APIs ──────────────────────────────────────────────────────────
