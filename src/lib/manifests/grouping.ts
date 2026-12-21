@@ -1,9 +1,6 @@
 /**
- * Bus trip manifest — business rules (C1). PURE: no I/O, unit-tested.
- *
- * Inclusion: paid (wallet, MTN MoMo, Orange Money, card) OR issued at the
- * back office / counter by a sub-agent or manager and confirmed (cash).
- * Excluded: pending, failed, cancelled, refunded (counted for the preview).
+ * Bus trip manifest business rules. Pure and unit-testable.
+ * Inclusion preserves existing online and counter ticket behaviour.
  */
 import { createHash } from 'node:crypto';
 
@@ -16,7 +13,6 @@ export interface ManifestTicketInput {
   customerPhone: string;
   ticketCode: string;
   paymentMethod: string;
-  /** Whole XAF (totalCharge). */
   amountXaf: number;
   paymentStatus: string;
   bookingStatus?: string;
@@ -27,6 +23,8 @@ export interface ManifestTicketInput {
   bookedByRole?: string;
   stationName?: string;
   agencyId?: string;
+  branchId?: string;
+  terminalId?: string;
 }
 
 export interface ManifestRow {
@@ -40,6 +38,8 @@ export interface ManifestRow {
   soldByUserId: string | null;
   soldByName: string;
   source: TicketSource;
+  branchId?: string;
+  terminalId?: string;
 }
 
 export interface ManifestGroup {
@@ -69,16 +69,12 @@ const EXCLUDED_STATE = new Set(['cancelled', 'refunded', 'failed']);
 
 function isExcluded(t: ManifestTicketInput): boolean {
   if (EXCLUDED_PAYMENT.has(String(t.paymentStatus || '').toLowerCase())) return true;
-  const state = String(t.bookingStatus || t.status || '').toLowerCase();
-  if (EXCLUDED_STATE.has(state)) return true;
-  return false;
+  return EXCLUDED_STATE.has(String(t.bookingStatus || t.status || '').toLowerCase());
 }
 
-/** paid online, or confirmed offline issue (sub-agent counter / back office). */
 function isIncluded(t: ManifestTicketInput): boolean {
   if (isExcluded(t)) return false;
   if (String(t.paymentStatus || '').toLowerCase() === 'paid') return true;
-  // Offline issue counts when a seller stands behind it (cash confirmed).
   return !!(t.subAgentId || t.bookedByRole === 'agency' || t.bookedByRole === 'agency_manager' || t.bookedByRole === 'admin');
 }
 
@@ -87,7 +83,7 @@ function classifySource(t: ManifestTicketInput, agencyId: string): { source: Tic
     return { source: 'counter', soldByUserId: t.subAgentId, soldByName: t.subAgentName || 'Counter agent' };
   }
   const role = String(t.bookedByRole || '');
-  if (role === 'agency' || role === 'agency_manager' || role === 'admin' || (t.bookedBy && agencyId && t.bookedBy === agencyId)) {
+  if (role === 'agency' || role === 'agency_manager' || role === 'branch_manager' || role === 'admin' || (t.bookedBy && agencyId && t.bookedBy === agencyId)) {
     return { source: 'back_office', soldByUserId: t.bookedBy || null, soldByName: 'Back office' };
   }
   return { source: 'online', soldByUserId: t.bookedBy || null, soldByName: 'Online' };
@@ -102,13 +98,9 @@ function wholeXaf(v: unknown): number {
   return Math.max(0, Math.floor(Number(v) || 0));
 }
 
-export function buildManifest(
-  tickets: ManifestTicketInput[],
-  agencyId: string,
-): ManifestBuild {
+export function buildManifest(tickets: ManifestTicketInput[], agencyId: string): ManifestBuild {
   let excludedCount = 0;
   const byGroup = new Map<string, ManifestGroup>();
-
   for (const t of tickets) {
     if (!isIncluded(t)) {
       excludedCount += 1;
@@ -116,11 +108,9 @@ export function buildManifest(
     }
     const { source, soldByUserId, soldByName } = classifySource(t, agencyId);
     const station = t.stationName || null;
-    const key = source === 'counter'
-      ? `agent:${soldByUserId || soldByName}`
+    const key = source === 'counter' ? `agent:${soldByUserId || soldByName}`
       : source === 'back_office' ? 'back_office' : 'online';
-    const title = source === 'counter'
-      ? (t.subAgentName || 'Counter agent')
+    const title = source === 'counter' ? (t.subAgentName || 'Counter agent')
       : source === 'back_office' ? 'Back office' : 'Online (Eatalyft app)';
     let group = byGroup.get(key);
     if (!group) {
@@ -139,12 +129,12 @@ export function buildManifest(
       soldByUserId,
       soldByName,
       source,
+      branchId: t.branchId,
+      terminalId: t.terminalId,
     });
     group.subtotal += amountXaf;
   }
 
-  // Rows sorted by seat within each group; groups by name, Online + Back
-  // office last.
   const groups = [...byGroup.values()].map((g) => ({
     ...g,
     tickets: g.tickets.sort((a, b) => seatRank(a.seat) - seatRank(b.seat)),
@@ -157,15 +147,16 @@ export function buildManifest(
   const perAgent = new Map<string, number>();
   const perMethod = new Map<string, number>();
   let grand = 0;
-  for (const g of groups) {
-    for (const r of g.tickets) {
-      perAgent.set(r.soldByName, (perAgent.get(r.soldByName) ?? 0) + r.amountXaf);
-      perMethod.set(r.method, (perMethod.get(r.method) ?? 0) + r.amountXaf);
-      grand += r.amountXaf;
-    }
+  for (const g of groups) for (const r of g.tickets) {
+    perAgent.set(r.soldByName, (perAgent.get(r.soldByName) ?? 0) + r.amountXaf);
+    perMethod.set(r.method, (perMethod.get(r.method) ?? 0) + r.amountXaf);
+    grand += r.amountXaf;
   }
 
-  const canonical = JSON.stringify(groups.map((g) => [g.key, g.tickets.map((r) => [r.ticketId, r.seat, r.name, r.phone, r.reference, r.method, r.amountXaf, r.soldByUserId, r.soldByName, r.source])]));
+  const canonical = JSON.stringify(groups.map((g) => [g.key, g.tickets.map((r) => [
+    r.ticketId, r.seat, r.name, r.phone, r.reference, r.method, r.amountXaf,
+    r.soldByUserId, r.soldByName, r.source, r.branchId ?? null, r.terminalId ?? null,
+  ])]));
   const hash = createHash('sha256').update(canonical, 'utf8').digest('hex');
 
   return {
@@ -181,7 +172,6 @@ export function buildManifest(
   };
 }
 
-/** Occupancy math (pure, tested). */
 export function occupancy(sold: number, capacity: number): { free: number; pct: number } {
   const cap = Math.max(0, Math.floor(capacity));
   const s = Math.max(0, Math.floor(sold));
