@@ -12,6 +12,8 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
+import { signInWithEmailAndPassword } from 'firebase/auth';
+import { auth } from '@shared/firebase';
 import { firebaseRestSignIn, firestoreRestUpsertDoc } from '@shared/restAuth';
 
 import { EataTokens } from '@theme/tokens';
@@ -101,6 +103,13 @@ export default function FintechLoginScreen() {
     try {
       const cleanEmail = email.trim().toLowerCase();
       const session = await firebaseRestSignIn(cleanEmail, password);
+      // Mirror the REST-created session into the Firebase JS SDK so the root
+      // auth listener, Firestore subscriptions and API client share one user.
+      const credential = await signInWithEmailAndPassword(auth, cleanEmail, password);
+      if (credential.user.uid !== session.uid) {
+        await auth.signOut();
+        throw new Error('Firebase authentication identity mismatch. Please sign in again.');
+      }
 
       await firestoreRestUpsertDoc('users', session.uid, session.idToken, {
         uid: session.uid,
