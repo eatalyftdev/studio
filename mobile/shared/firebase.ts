@@ -92,7 +92,7 @@ if (firebaseConfig.databaseURL) {
     rtdbInstance = null;
   }
 }
-export const rtdb: Database | null = rtdbInstance;
+export const rtdb = rtdbInstance as Database;
 
 let storageInstance: FirebaseStorage | null = null;
 if (firebaseConfig.storageBucket) {
