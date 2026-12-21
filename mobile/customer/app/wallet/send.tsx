@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Modal,
@@ -44,6 +44,11 @@ export default function WalletSendScreen() {
   );
   const totalAmt = amountNum + feeAmt;
   const idempotencyKeyRef = useRef('');
+  useEffect(() => {
+    // Keep the same key for retries of an unchanged transfer, but allocate a
+    // fresh key whenever recipient, amount or note changes.
+    idempotencyKeyRef.current = '';
+  }, [recipient, amountNum, note]);
 
   const latestRef = useRef({ recipient, amountNum, note, pin: '' });
   latestRef.current = { ...latestRef.current, recipient, amountNum, note };
