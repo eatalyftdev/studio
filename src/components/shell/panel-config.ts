@@ -159,6 +159,13 @@ export const adminPanel: PanelConfig = {
       ],
     },
     {
+      label: 'Event Tickets', labelKey: 'pg_eventtickets',
+      items: [
+        { href: '/admin/events', label: 'Events', icon: Calendar, permission: 'events' },
+        { href: '/admin/events/bookings', label: 'Event Bookings', icon: Ticket, permission: 'events' },
+      ],
+    },
+    {
       label: 'Bus Bookings & Agencies', labelKey: 'pg_bus',
       items: [
         { href: '/admin/management/bus-tickets', label: 'Bus Tickets', icon: Ticket, permission: 'bus_tickets' },
