@@ -623,6 +623,11 @@ service cloud.firestore {
       allow create: if isSignedIn() && request.resource.data.uid == request.auth.uid;
       allow update, delete: if isAdmin();
     }
+    // Post-trip bus ratings — public read, server-only writes (Admin SDK API).
+    match /bus_ratings/{bookingId} {
+      allow read: if true;
+      allow write: if false;
+    }
 
   }
 }
